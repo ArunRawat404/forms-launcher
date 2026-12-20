@@ -10,11 +10,12 @@ set -euo pipefail
 readonly VERSION=1.0.0
 readonly PROG=${0##*/}
 
-FL_JAVA=${FL_JAVA:-/usr/lib/jvm/java-8-openjdk-amd64/jre/bin/java}
+FL_JAVA=${FL_JAVA:-}
 FL_OWS_DIR=${FL_OWS_DIR:-/opt/OpenWebStart}
 FL_LOG=${FL_LOG:-${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher/forms.log}
 
 die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+warn() { printf '%s: warning: %s\n' "$PROG" "$*" >&2; }
 note() { printf '%s\n' "$*" >&2; }
 
 usage() {
@@ -25,17 +26,58 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
+# Java and OpenWebStart
+# ---------------------------------------------------------------------------
+
+# Print the major version of a java binary: "1.8.0_412" -> 8, "17.0.11" -> 17.
+java_major() {
+    local version
+    version=$("$1" -version 2>&1 | sed -n 's/.* version "\([^"]*\)".*/\1/p' | head -n 1)
+    version=${version#1.}
+    printf '%s\n' "${version%%[!0-9]*}"
+}
+
+find_java() {
+    if [[ -n $FL_JAVA ]]; then
+        printf '%s\n' "$FL_JAVA"
+        return 0
+    fi
+
+    # Debian/Ubuntu: java-8-openjdk-<arch>   Arch: java-8-openjdk
+    # Fedora/RHEL:   jre-1.8.0, java-1.8.0-openjdk-*   Temurin: temurin-8-jre-<arch>
+    local candidate
+    for candidate in /usr/lib/jvm/*8*/jre/bin/java /usr/lib/jvm/*8*/bin/java; do
+        [[ -x $candidate ]] || continue
+        if [[ $(java_major "$candidate") == 8 ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+ows_classpath() {
+    local jar=$FL_OWS_DIR/openwebstart.jar runtime=$FL_OWS_DIR/.install4j/i4jruntime.jar
+    [[ -f $jar && -f $runtime ]] || return 1
+    printf '%s:%s\n' "$jar" "$runtime"
+}
+
+# ---------------------------------------------------------------------------
 # Launch
 # ---------------------------------------------------------------------------
 
 launch() {
-    local jnlp=$1
+    local jnlp=$1 java classpath major
     [[ -f $jnlp ]] || die "no such file: $jnlp"
     grep -q '<jnlp' -- "$jnlp" || die "$jnlp is not a JNLP file"
-    [[ -x $FL_JAVA ]] || die "Java 8 not found at $FL_JAVA; set FL_JAVA"
 
-    local jar=$FL_OWS_DIR/openwebstart.jar runtime=$FL_OWS_DIR/.install4j/i4jruntime.jar
-    [[ -f $jar && -f $runtime ]] || die "OpenWebStart not found in $FL_OWS_DIR; set FL_OWS_DIR"
+    java=$(find_java) || die "Java 8 not found; install it or set FL_JAVA"
+    [[ -x $java ]] || die "not an executable: $java"
+    major=$(java_major "$java")
+    if [[ $major != 8 ]]; then
+        warn "$java is Java ${major:-?}; Oracle Forms 10g needs Java 8 and will likely show a blank window"
+    fi
+    classpath=$(ows_classpath) || die "OpenWebStart not found in $FL_OWS_DIR; install it or set FL_OWS_DIR"
 
     # The Forms client checks clientBrowser against a list that has no Linux
     # browsers, and fails even for an empty value. It skips the check when the
@@ -48,7 +90,7 @@ launch() {
     # Run the Web Start engine directly. OpenWebStart's own launcher exits the
     # JVM as soon as the engine returns, which closes applets like Forms a few
     # seconds after they open.
-    nohup "$FL_JAVA" -cp "$jar:$runtime" \
+    nohup "$java" -cp "$classpath" \
         net.sourceforge.jnlp.runtime.Boot "$jnlp" >"$FL_LOG" 2>&1 </dev/null &
     disown
 
