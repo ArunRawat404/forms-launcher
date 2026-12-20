@@ -12,6 +12,8 @@ readonly PROG=${0##*/}
 
 readonly CONFIG_FILE=${FL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/forms-launcher/config}
 readonly STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher
+readonly LAUNCH_LOCK=$STATE_DIR/launch.lock
+readonly LAST_LAUNCH=$STATE_DIR/last-launch
 
 # Keys accepted in the config file. Each can also be set in the environment,
 # which takes precedence over the file.
@@ -240,8 +242,21 @@ wait_for_download() {
 # Launch
 # ---------------------------------------------------------------------------
 
+# The browser's file handler and a waiting "forms-launcher" can both see the
+# same download. Start each download only once.
+claim_launch() {
+    local id=$1
+    mkdir -p "$STATE_DIR"
+    exec 9>"$LAUNCH_LOCK"
+    flock 9
+    if [[ -f $LAST_LAUNCH && $(<"$LAST_LAUNCH") == "$id" ]]; then
+        return 1
+    fi
+    printf '%s\n' "$id" >"$LAST_LAUNCH"
+}
+
 launch() {
-    local jnlp=$1 java classpath major
+    local jnlp=$1 java classpath major id
     [[ -f $jnlp ]] || die "no such file: $jnlp"
     grep -q '<jnlp' -- "$jnlp" || die "$jnlp is not a JNLP file"
 
@@ -252,6 +267,14 @@ launch() {
         warn "$java is Java ${major:-?}; Oracle Forms 10g needs Java 8 and will likely show a blank window"
     fi
     classpath=$(ows_classpath) || die "OpenWebStart not found in $FL_OWS_DIR; install it or set FL_OWS_DIR"
+
+    # Identify the download by its content, ignoring the line we strip below,
+    # so the check still matches after the file has been edited in place.
+    id=$(grep -v 'name="clientBrowser"' -- "$jnlp" | md5sum | cut -d' ' -f1)
+    if ! claim_launch "$id"; then
+        note "Forms is already starting from $jnlp"
+        return 0
+    fi
 
     # The Forms client checks clientBrowser against a list that has no Linux
     # browsers, and fails even for an empty value. It skips the check when the
