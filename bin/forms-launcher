@@ -37,6 +37,11 @@ launch() {
     local jar=$FL_OWS_DIR/openwebstart.jar runtime=$FL_OWS_DIR/.install4j/i4jruntime.jar
     [[ -f $jar && -f $runtime ]] || die "OpenWebStart not found in $FL_OWS_DIR; set FL_OWS_DIR"
 
+    # The Forms client checks clientBrowser against a list that has no Linux
+    # browsers, and fails even for an empty value. It skips the check when the
+    # parameter is absent.
+    sed -i '/name="clientBrowser"/d' -- "$jnlp"
+
     mkdir -p "$(dirname -- "$FL_LOG")"
     [[ -f $FL_LOG ]] && mv -f -- "$FL_LOG" "$FL_LOG.1"
 
