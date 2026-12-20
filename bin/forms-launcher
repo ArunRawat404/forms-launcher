@@ -16,7 +16,8 @@ readonly STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher
 # Keys accepted in the config file. Each can also be set in the environment,
 # which takes precedence over the file.
 readonly CONFIG_KEYS=(
-    FL_JAVA FL_OWS_DIR FL_JAVA_OPTS FL_LOG
+    FL_INSTANCES FL_DEFAULT FL_JAVA FL_OWS_DIR FL_DOWNLOAD_DIRS
+    FL_BROWSER FL_JAVA_OPTS FL_WAIT_TIMEOUT FL_LOG
 )
 
 die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
@@ -25,7 +26,10 @@ note() { printf '%s\n' "$*" >&2; }
 
 usage() {
     cat <<EOF
-Usage: $PROG FILE            start Forms from a downloaded JNLP file
+Usage: $PROG [INSTANCE]      open INSTANCE in the browser, wait for the Forms
+                              download and start it (default: FL_DEFAULT)
+       $PROG run FILE        start Forms from a downloaded JNLP file
+       $PROG wait            wait for the next Forms download and start it
        $PROG --version | --help
 
 Config file: $CONFIG_FILE
@@ -88,11 +92,60 @@ load_config() {
     done <"$CONFIG_FILE"
 }
 
+user_dir() {
+    local dir=
+    if command -v xdg-user-dir >/dev/null; then
+        dir=$(xdg-user-dir "$1" 2>/dev/null || true)
+    fi
+    # xdg-user-dir falls back to $HOME when the directory is not configured.
+    if [[ -z $dir || $dir == "$HOME" ]]; then
+        dir=$HOME/$2
+    fi
+    printf '%s' "$dir"
+}
+
 apply_defaults() {
+    : "${FL_INSTANCES:=}"
+    : "${FL_DEFAULT:=}"
     : "${FL_JAVA:=}"
     : "${FL_OWS_DIR:=/opt/OpenWebStart}"
+    : "${FL_BROWSER:=xdg-open}"
     : "${FL_JAVA_OPTS:=}"
+    : "${FL_WAIT_TIMEOUT:=300}"
     : "${FL_LOG:=$STATE_DIR/forms.log}"
+    : "${FL_DOWNLOAD_DIRS:=$(user_dir DOWNLOAD Downloads):$(user_dir DESKTOP Desktop)}"
+
+    [[ $FL_WAIT_TIMEOUT =~ ^[0-9]+$ ]] || die "FL_WAIT_TIMEOUT must be a number of seconds"
+}
+
+# ---------------------------------------------------------------------------
+# Instances
+# ---------------------------------------------------------------------------
+
+instance_entries() {
+    local -a entries
+    read -ra entries <<<"$FL_INSTANCES"
+    [[ ${#entries[@]} -gt 0 ]] && printf '%s\n' "${entries[@]}"
+    return 0
+}
+
+instance_url() {
+    local entry
+    while IFS= read -r entry; do
+        if [[ ${entry%%=*} == "$1" ]]; then
+            printf '%s\n' "${entry#*=}"
+            return 0
+        fi
+    done < <(instance_entries)
+    return 1
+}
+
+default_instance() {
+    if [[ -n $FL_DEFAULT ]]; then
+        printf '%s\n' "$FL_DEFAULT"
+    else
+        instance_entries | head -n 1 | cut -d= -f1
+    fi
 }
 
 # ---------------------------------------------------------------------------
@@ -130,6 +183,56 @@ ows_classpath() {
     local jar=$FL_OWS_DIR/openwebstart.jar runtime=$FL_OWS_DIR/.install4j/i4jruntime.jar
     [[ -f $jar && -f $runtime ]] || return 1
     printf '%s:%s\n' "$jar" "$runtime"
+}
+
+# ---------------------------------------------------------------------------
+# Forms downloads
+# ---------------------------------------------------------------------------
+
+download_dirs() {
+    local -a dirs
+    IFS=: read -ra dirs <<<"$FL_DOWNLOAD_DIRS"
+    [[ ${#dirs[@]} -gt 0 ]] && printf '%s\n' "${dirs[@]}"
+    return 0
+}
+
+# All finished Forms downloads, one per line as "<mtime> <path>".
+list_downloads() {
+    local dir file
+    while IFS= read -r dir; do
+        for file in "$dir"/frmservlet*; do
+            [[ -f $file ]] || continue
+            case $file in
+                *.crdownload | *.part | *.download) continue ;;
+            esac
+            printf '%s %s\n' "$(stat -c %Y -- "$file")" "$file"
+        done
+    done < <(download_dirs)
+}
+
+newest_download() {
+    list_downloads | sort -n | tail -n 1 | cut -d' ' -f2-
+}
+
+# Wait until a Forms file newer than the moment we started appears.
+wait_for_download() {
+    local start deadline file mtime
+    start=$(date +%s)
+    deadline=$((start + FL_WAIT_TIMEOUT))
+    note "Waiting for a Forms download (open a form in the browser; Ctrl+C to stop)..."
+
+    while (($(date +%s) < deadline)); do
+        file=$(newest_download)
+        if [[ -n $file ]]; then
+            mtime=$(stat -c %Y -- "$file")
+            if ((mtime >= start)); then
+                printf '%s\n' "$file"
+                return 0
+            fi
+        fi
+        sleep 0.5
+    done
+    die "no Forms download within ${FL_WAIT_TIMEOUT}s"
 }
 
 # ---------------------------------------------------------------------------
@@ -171,6 +274,38 @@ launch() {
     note "Starting Forms from $jnlp (log: $FL_LOG)"
 }
 
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+
+cmd_open() {
+    local name=$1 url host
+    [[ -n $FL_INSTANCES ]] || die "no instances configured; set FL_INSTANCES in $CONFIG_FILE"
+    [[ -n $name ]] || name=$(default_instance)
+    url=$(instance_url "$name") || die "unknown instance '$name'"
+
+    host=$(sed -E 's#^[a-zA-Z]+://([^/:]+).*#\1#' <<<"$url")
+    if ! getent hosts "$host" >/dev/null; then
+        warn "$host does not resolve; check your network or VPN"
+    fi
+
+    local -a browser
+    read -ra browser <<<"$FL_BROWSER"
+    command -v "${browser[0]}" >/dev/null || die "browser command not found: ${browser[0]}"
+
+    note "Opening $name: $url"
+    "${browser[@]}" "$url" >/dev/null 2>&1 &
+    disown
+
+    cmd_wait
+}
+
+cmd_wait() {
+    local file
+    file=$(wait_for_download)
+    launch "$file"
+}
+
 main() {
     load_config
     apply_defaults
@@ -178,12 +313,19 @@ main() {
     case ${1:-} in
         -h | --help | help) usage ;;
         -V | --version) printf 'forms-launcher %s\n' "$VERSION" ;;
-        "")
-            usage >&2
-            exit 1
+        run)
+            [[ $# -eq 2 ]] || die "usage: $PROG run FILE"
+            launch "$2"
             ;;
+        wait) cmd_wait ;;
         -*) die "unknown option: $1 (see --help)" ;;
-        *) launch "$1" ;;
+        *)
+            if [[ -n ${1:-} && -f $1 ]]; then
+                launch "$1"
+            else
+                cmd_open "${1:-}"
+            fi
+            ;;
     esac
 }
 

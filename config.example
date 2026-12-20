@@ -6,11 +6,28 @@
 #           Any key can also be set as an environment variable, which
 #           overrides this file for that run.
 
+# EBS instances as NAME=URL pairs separated by spaces. The URL is the page you
+# normally open in the browser to log in.
+#FL_INSTANCES="prod=https://ebs.example.com:8000/ test=https://ebs-test.example.com:8000/"
+
+# Instance opened by plain `forms-launcher`. Defaults to the first one above.
+#FL_DEFAULT=prod
+
 # Java 8 binary. Found automatically under /usr/lib/jvm when unset.
 #FL_JAVA=/usr/lib/jvm/java-8-openjdk-amd64/jre/bin/java
 
 # OpenWebStart install directory.
 #FL_OWS_DIR=/opt/OpenWebStart
+
+# Folders to watch for Forms downloads, separated by ':'.
+# Defaults to your Downloads and Desktop folders.
+#FL_DOWNLOAD_DIRS="$HOME/Downloads:$HOME/Desktop"
+
+# Command used to open the EBS page. Defaults to your default browser.
+#FL_BROWSER="google-chrome"
+
+# Seconds to wait for a Forms download before giving up.
+#FL_WAIT_TIMEOUT=300
 
 # Extra JVM options, e.g. verbose Forms client logging:
 #FL_JAVA_OPTS="-DAFLOG_ENABLED=TRUE -DAFLOG_LEVEL=STATEMENT"
