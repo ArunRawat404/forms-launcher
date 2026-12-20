@@ -32,5 +32,9 @@
 # Extra JVM options, e.g. verbose Forms client logging:
 #FL_JAVA_OPTS="-DAFLOG_ENABLED=TRUE -DAFLOG_LEVEL=STATEMENT"
 
+# Disable Java's GNOME accessibility bridge, which freezes Forms when a dialog
+# opens. Set to "no" only if you rely on a screen reader.
+#FL_DISABLE_ATK=yes
+
 # Log file of the last Forms session (the previous one is kept as .1).
 #FL_LOG="$HOME/.local/state/forms-launcher/forms.log"

@@ -17,7 +17,7 @@ readonly STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher
 # which takes precedence over the file.
 readonly CONFIG_KEYS=(
     FL_INSTANCES FL_DEFAULT FL_JAVA FL_OWS_DIR FL_DOWNLOAD_DIRS
-    FL_BROWSER FL_JAVA_OPTS FL_WAIT_TIMEOUT FL_LOG
+    FL_BROWSER FL_JAVA_OPTS FL_WAIT_TIMEOUT FL_DISABLE_ATK FL_LOG
 )
 
 die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
@@ -112,6 +112,7 @@ apply_defaults() {
     : "${FL_BROWSER:=xdg-open}"
     : "${FL_JAVA_OPTS:=}"
     : "${FL_WAIT_TIMEOUT:=300}"
+    : "${FL_DISABLE_ATK:=yes}"
     : "${FL_LOG:=$STATE_DIR/forms.log}"
     : "${FL_DOWNLOAD_DIRS:=$(user_dir DOWNLOAD Downloads):$(user_dir DESKTOP Desktop)}"
 
@@ -258,6 +259,10 @@ launch() {
     sed -i '/name="clientBrowser"/d' -- "$jnlp"
 
     local -a jvm_opts=() extra=()
+    # Java's GNOME accessibility bridge deadlocks Forms when a dialog opens.
+    if [[ $FL_DISABLE_ATK == yes ]]; then
+        jvm_opts+=(-Djavax.accessibility.assistive_technologies=)
+    fi
     read -ra extra <<<"$FL_JAVA_OPTS"
     jvm_opts+=("${extra[@]}")
 
