@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+#
+# forms-launcher - run Oracle Forms sessions (Java Web Start / JNLP) on Linux.
+#
+# Copyright (c) 2026 Arun Rawat and Sachin Aralapura
+# SPDX-License-Identifier: MIT
+
+set -euo pipefail
+
+readonly VERSION=1.0.0
+readonly PROG=${0##*/}
+
+FL_JAVA=${FL_JAVA:-/usr/lib/jvm/java-8-openjdk-amd64/jre/bin/java}
+FL_OWS_DIR=${FL_OWS_DIR:-/opt/OpenWebStart}
+FL_LOG=${FL_LOG:-${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher/forms.log}
+
+die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+note() { printf '%s\n' "$*" >&2; }
+
+usage() {
+    cat <<EOF
+Usage: $PROG FILE            start Forms from a downloaded JNLP file
+       $PROG --version | --help
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# Launch
+# ---------------------------------------------------------------------------
+
+launch() {
+    local jnlp=$1
+    [[ -f $jnlp ]] || die "no such file: $jnlp"
+    grep -q '<jnlp' -- "$jnlp" || die "$jnlp is not a JNLP file"
+    [[ -x $FL_JAVA ]] || die "Java 8 not found at $FL_JAVA; set FL_JAVA"
+
+    local jar=$FL_OWS_DIR/openwebstart.jar runtime=$FL_OWS_DIR/.install4j/i4jruntime.jar
+    [[ -f $jar && -f $runtime ]] || die "OpenWebStart not found in $FL_OWS_DIR; set FL_OWS_DIR"
+
+    mkdir -p "$(dirname -- "$FL_LOG")"
+    [[ -f $FL_LOG ]] && mv -f -- "$FL_LOG" "$FL_LOG.1"
+
+    # Run the Web Start engine directly. OpenWebStart's own launcher exits the
+    # JVM as soon as the engine returns, which closes applets like Forms a few
+    # seconds after they open.
+    nohup "$FL_JAVA" -cp "$jar:$runtime" \
+        net.sourceforge.jnlp.runtime.Boot "$jnlp" >"$FL_LOG" 2>&1 </dev/null &
+    disown
+
+    note "Starting Forms from $jnlp (log: $FL_LOG)"
+}
+
+main() {
+    case ${1:-} in
+        -h | --help | help) usage ;;
+        -V | --version) printf 'forms-launcher %s\n' "$VERSION" ;;
+        "")
+            usage >&2
+            exit 1
+            ;;
+        -*) die "unknown option: $1 (see --help)" ;;
+        *) launch "$1" ;;
+    esac
+}
+
+main "$@"

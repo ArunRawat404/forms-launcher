@@ -1,0 +1,4 @@
+# Never commit Forms downloads or logs: they contain session tickets.
+frmservlet*
+*.jnlp
+*.log
