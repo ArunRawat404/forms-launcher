@@ -10,9 +10,14 @@ set -euo pipefail
 readonly VERSION=1.0.0
 readonly PROG=${0##*/}
 
-FL_JAVA=${FL_JAVA:-}
-FL_OWS_DIR=${FL_OWS_DIR:-/opt/OpenWebStart}
-FL_LOG=${FL_LOG:-${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher/forms.log}
+readonly CONFIG_FILE=${FL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/forms-launcher/config}
+readonly STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher
+
+# Keys accepted in the config file. Each can also be set in the environment,
+# which takes precedence over the file.
+readonly CONFIG_KEYS=(
+    FL_JAVA FL_OWS_DIR FL_JAVA_OPTS FL_LOG
+)
 
 die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
 warn() { printf '%s: warning: %s\n' "$PROG" "$*" >&2; }
@@ -22,7 +27,72 @@ usage() {
     cat <<EOF
 Usage: $PROG FILE            start Forms from a downloaded JNLP file
        $PROG --version | --help
+
+Config file: $CONFIG_FILE
 EOF
+}
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+is_config_key() {
+    local key
+    for key in "${CONFIG_KEYS[@]}"; do
+        [[ $key == "$1" ]] && return 0
+    done
+    return 1
+}
+
+trim() {
+    local s=$1
+    s=${s#"${s%%[![:space:]]*}"}
+    s=${s%"${s##*[![:space:]]}"}
+    printf '%s' "$s"
+}
+
+# Parse KEY=value lines instead of sourcing the file, so the config can never
+# run code. Quotes around a value are optional; comments must be on their own line.
+load_config() {
+    [[ -f $CONFIG_FILE ]] || return 0
+
+    local line key value n=0
+    while IFS= read -r line || [[ -n $line ]]; do
+        n=$((n + 1))
+        line=$(trim "$line")
+        [[ -z $line || $line == \#* ]] && continue
+        if [[ $line != *=* ]]; then
+            warn "$CONFIG_FILE:$n: expected KEY=value, ignoring"
+            continue
+        fi
+
+        key=$(trim "${line%%=*}")
+        value=$(trim "${line#*=}")
+        if [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]]; then
+            value=${BASH_REMATCH[1]}
+        fi
+        # Expand ~ and $HOME, nothing else. The quotes match them literally.
+        # shellcheck disable=SC2016,SC2088
+        value=${value//'${HOME}'/$HOME}
+        # shellcheck disable=SC2016
+        value=${value//'$HOME'/$HOME}
+        # shellcheck disable=SC2088
+        [[ $value == '~' || $value == '~/'* ]] && value=$HOME${value#\~}
+
+        if ! is_config_key "$key"; then
+            warn "$CONFIG_FILE:$n: unknown key '$key', ignoring"
+            continue
+        fi
+        [[ -n ${!key+set} ]] && continue
+        printf -v "$key" '%s' "$value"
+    done <"$CONFIG_FILE"
+}
+
+apply_defaults() {
+    : "${FL_JAVA:=}"
+    : "${FL_OWS_DIR:=/opt/OpenWebStart}"
+    : "${FL_JAVA_OPTS:=}"
+    : "${FL_LOG:=$STATE_DIR/forms.log}"
 }
 
 # ---------------------------------------------------------------------------
@@ -84,13 +154,17 @@ launch() {
     # parameter is absent.
     sed -i '/name="clientBrowser"/d' -- "$jnlp"
 
+    local -a jvm_opts=() extra=()
+    read -ra extra <<<"$FL_JAVA_OPTS"
+    jvm_opts+=("${extra[@]}")
+
     mkdir -p "$(dirname -- "$FL_LOG")"
     [[ -f $FL_LOG ]] && mv -f -- "$FL_LOG" "$FL_LOG.1"
 
     # Run the Web Start engine directly. OpenWebStart's own launcher exits the
     # JVM as soon as the engine returns, which closes applets like Forms a few
     # seconds after they open.
-    nohup "$java" -cp "$classpath" \
+    nohup "$java" "${jvm_opts[@]}" -cp "$classpath" \
         net.sourceforge.jnlp.runtime.Boot "$jnlp" >"$FL_LOG" 2>&1 </dev/null &
     disown
 
@@ -98,6 +172,9 @@ launch() {
 }
 
 main() {
+    load_config
+    apply_defaults
+
     case ${1:-} in
         -h | --help | help) usage ;;
         -V | --version) printf 'forms-launcher %s\n' "$VERSION" ;;

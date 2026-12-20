@@ -1,0 +1,19 @@
+# forms-launcher configuration
+#
+# Location: ~/.config/forms-launcher/config
+# Format:   KEY=value, one per line. Quotes are optional. Lines starting with #
+#           are comments. ~ and $HOME are expanded; nothing else is.
+#           Any key can also be set as an environment variable, which
+#           overrides this file for that run.
+
+# Java 8 binary. Found automatically under /usr/lib/jvm when unset.
+#FL_JAVA=/usr/lib/jvm/java-8-openjdk-amd64/jre/bin/java
+
+# OpenWebStart install directory.
+#FL_OWS_DIR=/opt/OpenWebStart
+
+# Extra JVM options, e.g. verbose Forms client logging:
+#FL_JAVA_OPTS="-DAFLOG_ENABLED=TRUE -DAFLOG_LEVEL=STATEMENT"
+
+# Log file of the last Forms session (the previous one is kept as .1).
+#FL_LOG="$HOME/.local/state/forms-launcher/forms.log"
