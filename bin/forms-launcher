@@ -247,12 +247,14 @@ wait_for_download() {
 claim_launch() {
     local id=$1
     mkdir -p "$STATE_DIR"
-    exec 9>"$LAUNCH_LOCK"
-    flock 9
-    if [[ -f $LAST_LAUNCH && $(<"$LAST_LAUNCH") == "$id" ]]; then
-        return 1
-    fi
-    printf '%s\n' "$id" >"$LAST_LAUNCH"
+    # The lock lives only in this subshell so the Forms JVM never inherits it.
+    (
+        flock 9
+        if [[ -f $LAST_LAUNCH && $(<"$LAST_LAUNCH") == "$id" ]]; then
+            exit 1
+        fi
+        printf '%s\n' "$id" >"$LAST_LAUNCH"
+    ) 9>"$LAUNCH_LOCK"
 }
 
 launch() {
