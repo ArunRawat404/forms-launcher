@@ -32,6 +32,9 @@ Usage: $PROG [INSTANCE]      open INSTANCE in the browser, wait for the Forms
                               download and start it (default: FL_DEFAULT)
        $PROG run FILE        start Forms from a downloaded JNLP file
        $PROG wait            wait for the next Forms download and start it
+       $PROG last            start the newest Forms download already on disk
+       $PROG list            show configured instances
+       $PROG clean [-y]      delete old Forms downloads
        $PROG --version | --help
 
 Config file: $CONFIG_FILE
@@ -312,7 +315,7 @@ cmd_open() {
     local name=$1 url host
     [[ -n $FL_INSTANCES ]] || die "no instances configured; set FL_INSTANCES in $CONFIG_FILE"
     [[ -n $name ]] || name=$(default_instance)
-    url=$(instance_url "$name") || die "unknown instance '$name'"
+    url=$(instance_url "$name") || die "unknown instance '$name' (run '$PROG list')"
 
     host=$(sed -E 's#^[a-zA-Z]+://([^/:]+).*#\1#' <<<"$url")
     if ! getent hosts "$host" >/dev/null; then
@@ -336,6 +339,53 @@ cmd_wait() {
     launch "$file"
 }
 
+cmd_list() {
+    local entry default
+    default=$(default_instance)
+    if [[ -z $FL_INSTANCES ]]; then
+        note "No instances configured. Set FL_INSTANCES in $CONFIG_FILE"
+        return 0
+    fi
+    while IFS= read -r entry; do
+        local name=${entry%%=*} mark=' '
+        [[ $name == "$default" ]] && mark='*'
+        printf '%s %-12s %s\n' "$mark" "$name" "${entry#*=}"
+    done < <(instance_entries)
+}
+
+cmd_last() {
+    local file
+    file=$(newest_download)
+    [[ -n $file ]] || die "no Forms download found in: ${FL_DOWNLOAD_DIRS//:/, }"
+    launch "$file"
+}
+
+cmd_clean() {
+    local assume_yes=no
+    [[ ${1:-} == -y || ${1:-} == --yes ]] && assume_yes=yes
+
+    local -a files=()
+    local file
+    while IFS= read -r file; do
+        # Keep files a running Forms session was started from.
+        pgrep -f -- "jnlp.runtime.Boot $file\$" >/dev/null && continue
+        files+=("$file")
+    done < <(list_downloads | cut -d' ' -f2-)
+
+    if [[ ${#files[@]} -eq 0 ]]; then
+        note "Nothing to clean."
+        return 0
+    fi
+    printf '%s\n' "${files[@]}"
+    if [[ $assume_yes != yes ]]; then
+        local reply
+        read -rp "Delete these ${#files[@]} file(s)? [y/N] " reply
+        [[ $reply == [yY]* ]] || return 0
+    fi
+    rm -f -- "${files[@]}"
+    note "Deleted ${#files[@]} file(s)."
+}
+
 main() {
     load_config
     apply_defaults
@@ -348,6 +398,9 @@ main() {
             launch "$2"
             ;;
         wait) cmd_wait ;;
+        last) cmd_last ;;
+        list) cmd_list ;;
+        clean) cmd_clean "${2:-}" ;;
         -*) die "unknown option: $1 (see --help)" ;;
         *)
             if [[ -n ${1:-} && -f $1 ]]; then
