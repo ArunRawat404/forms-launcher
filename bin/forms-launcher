@@ -34,6 +34,7 @@ Usage: $PROG [INSTANCE]      open INSTANCE in the browser, wait for the Forms
        $PROG wait            wait for the next Forms download and start it
        $PROG last            start the newest Forms download already on disk
        $PROG list            show configured instances
+       $PROG doctor          check that everything needed is installed
        $PROG clean [-y]      delete old Forms downloads
        $PROG --version | --help
 
@@ -265,7 +266,7 @@ launch() {
     [[ -f $jnlp ]] || die "no such file: $jnlp"
     grep -q '<jnlp' -- "$jnlp" || die "$jnlp is not a JNLP file"
 
-    java=$(find_java) || die "Java 8 not found; install it or set FL_JAVA"
+    java=$(find_java) || die "Java 8 not found; install it or set FL_JAVA (run '$PROG doctor')"
     [[ -x $java ]] || die "not an executable: $java"
     major=$(java_major "$java")
     if [[ $major != 8 ]]; then
@@ -393,6 +394,83 @@ cmd_clean() {
     note "Deleted ${#files[@]} file(s)."
 }
 
+cmd_doctor() {
+    local failed=0 java classpath
+
+    check() { printf '  %-6s %s\n' "$1" "$2"; }
+
+    note "forms-launcher $VERSION"
+    if [[ -f $CONFIG_FILE ]]; then
+        check ok "config: $CONFIG_FILE"
+    else
+        check warn "config: $CONFIG_FILE does not exist"
+    fi
+
+    if [[ -n $FL_INSTANCES ]]; then
+        local entry url code
+        while IFS= read -r entry; do
+            url=${entry#*=}
+            if command -v curl >/dev/null; then
+                code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' -- "$url" || true)
+                if [[ $code =~ ^[23] ]]; then
+                    check ok "instance ${entry%%=*}: $url (HTTP $code)"
+                else
+                    check warn "instance ${entry%%=*}: $url not reachable (HTTP ${code:-000})"
+                fi
+            else
+                check ok "instance ${entry%%=*}: $url"
+            fi
+        done < <(instance_entries)
+    else
+        check fail "no instances configured (FL_INSTANCES)"
+        failed=1
+    fi
+
+    if java=$(find_java) && [[ ! -x $java ]]; then
+        check fail "java: $java is not executable (FL_JAVA)"
+        failed=1
+    elif [[ -n $java ]]; then
+        local major
+        major=$(java_major "$java")
+        if [[ $major == 8 ]]; then
+            check ok "java: $java"
+        else
+            check warn "java: $java is Java ${major:-?}, Forms needs Java 8"
+        fi
+    else
+        check fail "java: no Java 8 found under /usr/lib/jvm (set FL_JAVA)"
+        failed=1
+    fi
+
+    if classpath=$(ows_classpath); then
+        check ok "openwebstart: $FL_OWS_DIR"
+    else
+        check fail "openwebstart: not found in $FL_OWS_DIR (set FL_OWS_DIR)"
+        failed=1
+    fi
+
+    local -a browser
+    read -ra browser <<<"$FL_BROWSER"
+    if command -v "${browser[0]}" >/dev/null; then
+        check ok "browser: $FL_BROWSER"
+    else
+        check fail "browser: '${browser[0]}' not found (FL_BROWSER)"
+        failed=1
+    fi
+
+    local dir
+    while IFS= read -r dir; do
+        if [[ -d $dir ]]; then
+            check ok "watching: $dir"
+        else
+            check warn "watching: $dir does not exist"
+        fi
+    done < <(download_dirs)
+
+    check info "session: ${XDG_SESSION_TYPE:-unknown}"
+    return "$failed"
+}
+
 main() {
     load_config
     apply_defaults
@@ -407,6 +485,7 @@ main() {
         wait) cmd_wait ;;
         last) cmd_last ;;
         list) cmd_list ;;
+        doctor) cmd_doctor ;;
         clean) cmd_clean "${2:-}" ;;
         -*) die "unknown option: $1 (see --help)" ;;
         *)
