@@ -126,6 +126,14 @@ FL_INSTANCES="prod=https://ebs.example.com:8000/ test=https://ebs-test.example.c
 FL_DEFAULT=prod
 ```
 
+If the browser shows the login page even though you are already logged in,
+point the instance at the EBS home page instead of the server root. It reuses
+your existing session:
+
+```sh
+FL_INSTANCES="prod=https://ebs.example.com:8000/OA_HTML/OA.jsp?OAFunc=OAHOMEPAGE"
+```
+
 | Setting | Default | What it does |
 |---|---|---|
 | `FL_INSTANCES` | (none) | Your EBS instances as `NAME=URL` pairs, separated by spaces. The URL is the page you log in on. |

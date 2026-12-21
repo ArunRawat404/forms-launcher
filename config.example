@@ -7,7 +7,9 @@
 #           overrides this file for that run.
 
 # EBS instances as NAME=URL pairs separated by spaces. The URL is the page you
-# normally open in the browser to log in.
+# normally open in the browser to log in. To reuse an existing login instead
+# of seeing the login page again, use the home page URL:
+#   https://ebs.example.com:8000/OA_HTML/OA.jsp?OAFunc=OAHOMEPAGE
 #FL_INSTANCES="prod=https://ebs.example.com:8000/ test=https://ebs-test.example.com:8000/"
 
 # Instance opened by plain `forms-launcher`. Defaults to the first one above.
