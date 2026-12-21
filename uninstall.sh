@@ -39,8 +39,13 @@ state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/forms-launcher
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mimeapps=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
 
-rm -f -- "$PREFIX/bin/forms-launcher" "$apps/forms-launcher.desktop"
+mime=${XDG_DATA_HOME:-$HOME/.local/share}/mime
+
+rm -f -- "$PREFIX/bin/forms-launcher" "$apps/forms-launcher.desktop" "$mime/packages/forms-launcher.xml"
 command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
+if [[ -d $mime ]] && command -v update-mime-database >/dev/null; then
+    update-mime-database "$mime"
+fi
 
 # Drop our entry from the user's default-application list.
 if [[ -f $mimeapps ]]; then

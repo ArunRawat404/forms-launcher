@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EBS serves Forms sessions as files named "frmservlet" (or "frmservlet (1)"
+  and so on) with a long comment header, so content sniffing only sees generic
+  XML. Match them by name so browsers hand them to forms-launcher.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-java-jnlp-file">
+    <glob pattern="frmservlet" weight="80"/>
+    <glob pattern="frmservlet (*)" weight="80"/>
+  </mime-type>
+</mime-info>

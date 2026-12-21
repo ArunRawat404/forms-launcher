@@ -232,6 +232,16 @@ install_launcher() {
     sed "s|@EXEC@|$exec|" "$SRC_DIR/share/$DESKTOP_ID.in" >"$apps/$DESKTOP_ID"
     command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
 
+    # Real EBS downloads start with a long comment header, so they are detected
+    # as plain XML. Teach the desktop to recognise them by file name.
+    local mime=${XDG_DATA_HOME:-$HOME/.local/share}/mime
+    install -Dm644 "$SRC_DIR/share/forms-launcher-mime.xml" "$mime/packages/forms-launcher.xml"
+    if command -v update-mime-database >/dev/null; then
+        update-mime-database "$mime"
+    else
+        info "update-mime-database not found; install shared-mime-info so frmservlet files are recognised"
+    fi
+
     if ! command -v xdg-mime >/dev/null; then
         info "xdg-mime not found; set forms-launcher as the handler for $JNLP_MIME manually"
         return

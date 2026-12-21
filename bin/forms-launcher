@@ -465,6 +465,19 @@ cmd_doctor() {
         check warn "JNLP files open with '${handler:-nothing}', not forms-launcher (re-run install.sh)"
     fi
 
+    # EBS downloads look like plain XML to content sniffing; they are only
+    # recognised by name once install.sh has added its file-type rule.
+    local probe type
+    probe=$(mktemp -d)
+    printf '<?xml version="1.0"?>\n<!-- header -->\n' >"$probe/frmservlet"
+    type=$(xdg-mime query filetype "$probe/frmservlet" 2>/dev/null || true)
+    rm -rf -- "$probe"
+    if [[ $type == application/x-java-jnlp-file ]]; then
+        check ok "frmservlet downloads are recognised as Forms files"
+    else
+        check warn "frmservlet downloads are seen as '${type:-unknown}' and will open in another app (re-run install.sh)"
+    fi
+
     local dir
     while IFS= read -r dir; do
         if [[ -d $dir ]]; then
