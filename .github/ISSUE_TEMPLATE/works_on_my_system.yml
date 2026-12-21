@@ -1,0 +1,79 @@
+name: Works on my system
+description: Tell us forms-launcher worked for you, so your setup can be listed as tested.
+title: "Works on: "
+labels: [confirmed]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Confirmed setups are listed under "Tested on" in
+        the README. Do not include server names, URLs or usernames.
+
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version
+      placeholder: e.g. Ubuntu 24.04, Arch, Fedora 41
+    validations:
+      required: true
+
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop
+      placeholder: e.g. GNOME, KDE Plasma, Cinnamon, XFCE
+    validations:
+      required: true
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Desktop session
+      options:
+        - X11
+        - Wayland
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: e.g. Chrome 131, Firefox 133
+    validations:
+      required: true
+
+  - type: input
+    id: ebs-version
+    attributes:
+      label: EBS version
+      placeholder: e.g. 12.2.10, if known
+
+  - type: dropdown
+    id: java
+    attributes:
+      label: How Java 8 was installed
+      options:
+        - By install.sh
+        - Distribution package, installed by hand
+        - Eclipse Temurin 8
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works fully
+        - Works, with notes below
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything that needed extra steps or behaved differently.
