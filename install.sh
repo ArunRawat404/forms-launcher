@@ -225,14 +225,25 @@ install_launcher() {
 
     local apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
     mkdir -p "$apps"
-    sed "s|@BIN@|$PREFIX/bin/forms-launcher|" "$SRC_DIR/share/$DESKTOP_ID.in" >"$apps/$DESKTOP_ID"
+    # Quote the path only when it needs it: xdg-mime's own Exec parser does not
+    # strip quotes, and treats a quoted path as a missing program.
+    local exec=$PREFIX/bin/forms-launcher
+    [[ $exec == *[[:space:]]* ]] && exec="\"$exec\""
+    sed "s|@EXEC@|$exec|" "$SRC_DIR/share/$DESKTOP_ID.in" >"$apps/$DESKTOP_ID"
     command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
 
-    if command -v xdg-mime >/dev/null; then
-        xdg-mime default "$DESKTOP_ID" "$JNLP_MIME"
+    if ! command -v xdg-mime >/dev/null; then
+        info "xdg-mime not found; set forms-launcher as the handler for $JNLP_MIME manually"
+        return
+    fi
+    xdg-mime default "$DESKTOP_ID" "$JNLP_MIME"
+    local handler
+    handler=$(xdg-mime query default "$JNLP_MIME" 2>/dev/null || true)
+    if [[ $handler == "$DESKTOP_ID" ]]; then
         info "Forms downloads ($JNLP_MIME) now open with forms-launcher"
     else
-        info "xdg-mime not found; set forms-launcher as the handler for $JNLP_MIME manually"
+        info "warning: Forms downloads still open with '${handler:-nothing}'."
+        info "Choose 'Forms Launcher' in your file manager's 'Open With' for a frmservlet file."
     fi
 }
 

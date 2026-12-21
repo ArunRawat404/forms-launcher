@@ -2,7 +2,7 @@
 Type=Application
 Name=Forms Launcher
 Comment=Start Oracle Forms sessions downloaded from the browser
-Exec="@BIN@" run %f
+Exec=@EXEC@ run %f
 Terminal=false
 NoDisplay=true
 MimeType=application/x-java-jnlp-file;
