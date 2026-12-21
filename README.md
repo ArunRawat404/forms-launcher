@@ -170,6 +170,11 @@ A typical session:
 3. The browser downloads `frmservlet`. If it asks, choose **Keep** or **Save**.
 4. Forms opens a few seconds later.
 
+The first time you use a server, Java shows a **Security Warning** asking
+whether to run the application from it. Check the server name, tick the
+option to remember the decision, and click **Run**. Later sessions on that
+server start without asking.
+
 You can also skip the terminal. The installer makes forms-launcher the
 handler for Forms downloads, so clicking the download in your browser starts
 Forms. In Chrome or Brave, click the menu next to the download and choose
@@ -269,6 +274,7 @@ each instance is reachable.
 | *Illegal character in URL* in the log | The file was already used or expired | Open the form again in the browser |
 | *clientBrowser is not valid* | The file was opened by something other than forms-launcher | Open it with `forms-launcher run FILE` |
 | Clicking the download opens a text editor | The `frmservlet` file-type rule is missing | Re-run `./install.sh --no-deps`, then check `forms-launcher doctor` |
+| Download happens but no Forms window appears | Java is waiting for you to answer a **Security Warning**, which may have opened on another workspace or behind other windows | Check other workspaces or press Alt+Tab, then answer the prompt |
 | Window closes after a few seconds | Opened with `javaws` or by double-clicking | Use forms-launcher |
 | Window freezes on a dialog | Accessibility bridge active | Make sure `FL_DISABLE_ATK` is `yes` |
 | White or empty window | Java newer than 8 | Use Java 8 (see Limitations) |
