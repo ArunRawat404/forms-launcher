@@ -19,8 +19,11 @@ readonly LAST_LAUNCH=$STATE_DIR/last-launch
 # which takes precedence over the file.
 readonly CONFIG_KEYS=(
     FL_INSTANCES FL_DEFAULT FL_JAVA FL_OWS_DIR FL_DOWNLOAD_DIRS
-    FL_BROWSER FL_JAVA_OPTS FL_WAIT_TIMEOUT FL_DISABLE_ATK FL_LOG
+    FL_BROWSER FL_JAVA_OPTS FL_WAIT_TIMEOUT FL_DISABLE_ATK FL_EXIT_ON_CLOSE FL_LOG
 )
+
+# Seconds between checks of a running Forms session. Only tests change this.
+readonly POLL_INTERVAL=${FL_POLL_INTERVAL:-5}
 
 die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
 warn() { printf '%s: warning: %s\n' "$PROG" "$*" >&2; }
@@ -119,6 +122,7 @@ apply_defaults() {
     : "${FL_JAVA_OPTS:=}"
     : "${FL_WAIT_TIMEOUT:=300}"
     : "${FL_DISABLE_ATK:=yes}"
+    : "${FL_EXIT_ON_CLOSE:=yes}"
     : "${FL_LOG:=$STATE_DIR/forms.log}"
     : "${FL_DOWNLOAD_DIRS:=$(user_dir DOWNLOAD Downloads):$(user_dir DESKTOP Desktop)}"
 
@@ -246,6 +250,38 @@ wait_for_download() {
 # Launch
 # ---------------------------------------------------------------------------
 
+# A connected Forms session always runs a thread named HeartBeat.
+has_forms_session() {
+    local comm name
+    for comm in /proc/"$1"/task/*/comm; do
+        read -r name 2>/dev/null <"$comm" || continue
+        [[ $name == HeartBeat ]] && return 0
+    done
+    return 1
+}
+
+# Stop the JVM once its Forms session has ended. Oracle's own Web Start client
+# does this; the OpenWebStart engine does not, and Forms leaves non-daemon
+# threads behind, so without this every closed session keeps a JVM running.
+# Nothing happens until a session has been seen, so a JVM showing an error
+# dialog before connecting is left alone.
+supervise() {
+    local pid=$1 seen=no misses=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if has_forms_session "$pid"; then
+            seen=yes
+            misses=0
+        elif [[ $seen == yes ]] && ((++misses >= 2)); then
+            printf '%s: Forms session ended, stopping Java (pid %s)\n' "$PROG" "$pid"
+            kill "$pid" 2>/dev/null || return 0
+            sleep 5
+            kill -0 "$pid" 2>/dev/null && kill -9 "$pid"
+            return 0
+        fi
+        sleep "$POLL_INTERVAL"
+    done
+}
+
 # The browser's file handler and a waiting "forms-launcher" can both see the
 # same download. Start each download only once.
 claim_launch() {
@@ -300,9 +336,15 @@ launch() {
 
     # Run the Web Start engine directly. OpenWebStart's own launcher exits the
     # JVM as soon as the engine returns, which closes applets like Forms a few
-    # seconds after they open.
-    nohup "$java" "${jvm_opts[@]}" -cp "$classpath" \
-        net.sourceforge.jnlp.runtime.Boot "$jnlp" >"$FL_LOG" 2>&1 </dev/null &
+    # seconds after they open. The subshell ignores SIGHUP like nohup, so
+    # closing the terminal leaves Forms running.
+    (
+        trap '' HUP
+        "$java" "${jvm_opts[@]}" -cp "$classpath" net.sourceforge.jnlp.runtime.Boot "$jnlp" &
+        local pid=$!
+        [[ $FL_EXIT_ON_CLOSE == yes ]] && supervise "$pid"
+        wait "$pid"
+    ) >"$FL_LOG" 2>&1 </dev/null &
     disown
 
     note "Starting Forms from $jnlp (log: $FL_LOG)"

@@ -36,5 +36,10 @@
 # opens. Set to "no" only if you rely on a screen reader.
 #FL_DISABLE_ATK=yes
 
+# Stop Java when the Forms session ends. Forms leaves background threads
+# running after you close it, so without this each closed session keeps a
+# Java process (300-400 MB) alive until you log out.
+#FL_EXIT_ON_CLOSE=yes
+
 # Log file of the last Forms session (the previous one is kept as .1).
 #FL_LOG="$HOME/.local/state/forms-launcher/forms.log"
