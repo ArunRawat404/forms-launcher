@@ -59,3 +59,6 @@ else
     echo "Removed forms-launcher. Config kept in $config_dir (use --purge to delete it)."
 fi
 echo "Java 8 and OpenWebStart were not removed; uninstall them with your package manager if unused."
+if [[ -f /opt/OpenWebStart/openwebstart.jar ]] && ! command -v dpkg >/dev/null && ! pacman -Qq openwebstart-bin >/dev/null 2>&1; then
+    echo "OpenWebStart was unpacked by install.sh; remove it with: sudo rm -r /opt/OpenWebStart"
+fi

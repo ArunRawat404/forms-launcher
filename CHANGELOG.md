@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Install OpenWebStart on Fedora and on Arch without an AUR helper by unpacking
+  the official package. OpenWebStart publishes no .rpm, so the Fedora install
+  previously failed.
+
 ## 1.0.0
 
 First release.

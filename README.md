@@ -74,8 +74,11 @@ cd forms-launcher
 
 The installer:
 
-1. Installs Java 8 and OpenWebStart with your package manager. It shows each
-   command and asks before running it. `sudo` is used only for this step.
+1. Installs Java 8 with your package manager, and OpenWebStart: with `apt` on
+   Debian/Ubuntu, from the AUR on Arch when `yay` or `paru` is available, and
+   otherwise by unpacking the official OpenWebStart package into
+   `/opt/OpenWebStart`. It shows each command and asks before running it.
+   `sudo` is used only for this step.
 2. Copies `forms-launcher` to `~/.local/bin`.
 3. Registers it as the program that opens Forms downloads, and adds a
    file-type rule so `frmservlet` files are recognised by name. Without the
@@ -328,7 +331,9 @@ FL_JAVA_OPTS="-DAFLOG_ENABLED=TRUE -DAFLOG_LEVEL=STATEMENT"
 ```
 
 Java 8 and OpenWebStart are left installed. Remove them with your package
-manager if nothing else uses them.
+manager if nothing else uses them. If the installer unpacked OpenWebStart
+itself (Fedora, or Arch without an AUR helper), remove it with
+`sudo rm -r /opt/OpenWebStart`.
 
 ## Development
 

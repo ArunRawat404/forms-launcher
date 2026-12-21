@@ -153,33 +153,81 @@ install_java8() {
     esac
 }
 
-# Prints the download URL of the newest OpenWebStart package with the given
-# extension (deb or rpm).
-ows_package_url() {
+# Prints the download URL of the newest OpenWebStart .deb. It is the only
+# Linux package OpenWebStart publishes.
+ows_deb_url() {
     command -v curl >/dev/null || die "curl is required to download OpenWebStart"
     curl -fsSL "$OWS_RELEASES" |
-        grep -o '"browser_download_url": *"[^"]*_linux_[^"]*\.'"$1"'"' |
+        grep -o '"browser_download_url": *"[^"]*_linux_[^"]*\.deb"' |
         head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/'
 }
 
-install_ows_package() {
-    local ext=$1 url tmp
-    url=$(ows_package_url "$ext")
-    [[ -n $url ]] || die "could not find an OpenWebStart .$ext package at $OWS_RELEASES"
-    confirm "Download and install ${url##*/}?" || return 1
-
+# Download the OpenWebStart .deb into a new temporary directory and print its path.
+download_ows_deb() {
+    local url tmp
+    url=$(ows_deb_url)
+    if [[ -z $url ]]; then
+        info "could not find an OpenWebStart package at $OWS_RELEASES" >&2
+        return 1
+    fi
     tmp=$(mktemp -d)
     # apt reads local packages as an unprivileged user, so the directory must be world-readable.
     chmod 755 "$tmp"
-    local pkg=$tmp/${url##*/} status=0
-    info "downloading $url"
-    if curl -fL --progress-bar -o "$pkg" "$url"; then
-        chmod 644 "$pkg"
-        case $ext in
-            deb) as_root apt-get install -y "$pkg" || status=$? ;;
-            rpm) as_root dnf install -y "$pkg" || status=$? ;;
+    info "downloading $url" >&2
+    if ! curl -fL --progress-bar -o "$tmp/${url##*/}" "$url"; then
+        rm -rf -- "$tmp"
+        return 1
+    fi
+    chmod 644 "$tmp/${url##*/}"
+    printf '%s\n' "$tmp/${url##*/}"
+}
+
+install_ows_with_apt() {
+    confirm "Download and install the OpenWebStart package with apt?" || return 1
+    local pkg status=0
+    pkg=$(download_ows_deb) || return 1
+    as_root apt-get install -y "$pkg" || status=$?
+    rm -rf -- "$(dirname -- "$pkg")"
+    return "$status"
+}
+
+# Elsewhere, unpack the .deb into OWS_DIR. forms-launcher only uses the
+# OpenWebStart engine, not the menu entries the package's own script creates.
+install_ows_from_deb() {
+    local family=$1
+    if ! command -v bsdtar >/dev/null && ! command -v ar >/dev/null; then
+        case $family in
+            fedora)
+                confirm "Install binutils with dnf to unpack OpenWebStart?" || return 1
+                as_root dnf install -y binutils
+                ;;
+            arch)
+                confirm "Install binutils with pacman to unpack OpenWebStart?" || return 1
+                as_root pacman -S --needed --noconfirm binutils
+                ;;
+            *)
+                info "Install bsdtar or binutils (for 'ar'), then run ./install.sh again."
+                return 1
+                ;;
         esac
+    fi
+    confirm "Download OpenWebStart and unpack it into $OWS_DIR?" || return 1
+
+    local pkg tmp status=0
+    pkg=$(download_ows_deb) || return 1
+    tmp=$(dirname -- "$pkg")
+    if command -v bsdtar >/dev/null; then
+        bsdtar -xf "$pkg" -C "$tmp" || status=1
     else
+        (cd -- "$tmp" && ar x "$pkg") || status=1
+    fi
+    local data
+    data=$(find "$tmp" -maxdepth 1 -name 'data.tar*' | head -n 1)
+    if [[ $status -eq 0 && -n $data ]] && tar -xf "$data" -C "$tmp" && [[ -f $tmp/opt/OpenWebStart/openwebstart.jar ]]; then
+        as_root mkdir -p "$OWS_DIR"
+        as_root cp -a "$tmp/opt/OpenWebStart/." "$OWS_DIR/" || status=1
+    else
+        info "could not unpack ${pkg##*/}"
         status=1
     fi
     rm -rf -- "$tmp"
@@ -194,8 +242,7 @@ install_openwebstart() {
     fi
 
     case $1 in
-        debian) install_ows_package deb ;;
-        fedora) install_ows_package rpm ;;
+        debian) install_ows_with_apt ;;
         arch)
             local helper
             for helper in paru yay; do
@@ -206,15 +253,9 @@ install_openwebstart() {
                     return
                 fi
             done
-            info "Install openwebstart-bin from the AUR, e.g. 'yay -S openwebstart-bin',"
-            info "then run ./install.sh again."
-            return 1
+            install_ows_from_deb arch
             ;;
-        *)
-            info "Unknown distribution. Install OpenWebStart from"
-            info "https://openwebstart.com/ into $OWS_DIR, then run ./install.sh --no-deps"
-            return 1
-            ;;
+        *) install_ows_from_deb "$1" ;;
     esac
 }
 
