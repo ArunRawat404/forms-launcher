@@ -395,7 +395,7 @@ cmd_clean() {
 }
 
 cmd_doctor() {
-    local failed=0 java classpath
+    local failed=0 java classpath handler
 
     check() { printf '  %-6s %s\n' "$1" "$2"; }
 
@@ -456,6 +456,13 @@ cmd_doctor() {
     else
         check fail "browser: '${browser[0]}' not found (FL_BROWSER)"
         failed=1
+    fi
+
+    handler=$(xdg-mime query default application/x-java-jnlp-file 2>/dev/null || true)
+    if [[ $handler == forms-launcher.desktop ]]; then
+        check ok "browser downloads open with forms-launcher"
+    else
+        check warn "JNLP files open with '${handler:-nothing}', not forms-launcher (re-run install.sh)"
     fi
 
     local dir
