@@ -1,0 +1,76 @@
+name: Bug report
+description: Something does not work as described in the README.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before posting, remove anything private from what you paste: server
+        names and URLs, usernames, and session details from logs. Never attach
+        a `frmservlet` file; it contains login tickets.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did and what you saw, including any error message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version
+      placeholder: e.g. Linux Mint 22, Ubuntu 24.04, Arch, Fedora 41
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: e.g. Chrome 131, Firefox 133
+    validations:
+      required: true
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Desktop session
+      options:
+        - X11
+        - Wayland
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: ebs-version
+    attributes:
+      label: EBS version
+      placeholder: e.g. 12.2.10, if known
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `forms-launcher doctor`
+      description: Replace server names in the output with something like `ebs.example.com`.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Output of `grep -v ITW-CORE ~/.local/state/forms-launcher/forms.log`.
+        Remove server names and anything after `ticket`, `icx` or `fsst`.
+      render: text
