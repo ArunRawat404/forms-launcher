@@ -46,6 +46,16 @@ Other distributions work too if you install the two dependencies yourself
 
 Works on X11 and on Wayland (through Xwayland). Tested on x86_64.
 
+### Tested on
+
+| Distribution | Desktop | Browser | EBS | Java 8 from | Result |
+|---|---|---|---|---|---|
+| Linux Mint 22.3 | Cinnamon (X11) | Chrome | 12.2 | Distribution package | Works |
+
+Got it working on another setup? Open a
+[Works on my system](https://github.com/ArunRawat404/forms-launcher/issues/new?template=works_on_my_system.yml)
+report and it will be added here.
+
 What it needs:
 
 - **Java 8** (OpenJDK 8 or Eclipse Temurin 8). See [Limitations](#limitations)
