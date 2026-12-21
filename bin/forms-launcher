@@ -364,11 +364,18 @@ cmd_clean() {
     local assume_yes=no
     [[ ${1:-} == -y || ${1:-} == --yes ]] && assume_yes=yes
 
+    # Keep files a running Forms session was started from.
+    local -A in_use=()
+    local line path
+    while IFS= read -r line; do
+        path=${line#*jnlp.runtime.Boot }
+        [[ -n $path ]] && in_use[$path]=1
+    done < <(pgrep -af -- 'jnlp\.runtime\.Boot .' || true)
+
     local -a files=()
     local file
     while IFS= read -r file; do
-        # Keep files a running Forms session was started from.
-        pgrep -f -- "jnlp.runtime.Boot $file\$" >/dev/null && continue
+        [[ -n ${in_use[$file]+set} ]] && continue
         files+=("$file")
     done < <(list_downloads | cut -d' ' -f2-)
 
