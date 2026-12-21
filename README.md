@@ -17,6 +17,8 @@ forms-launcher
 
 It opens your EBS login page, waits for the Forms download and starts it.
 
+![forms-launcher starting an Oracle Forms session](docs/demo.gif)
+
 ## Contents
 
 - [Supported systems](#supported-systems)
@@ -48,7 +50,7 @@ What it needs:
 
 - **Java 8** (OpenJDK 8 or Eclipse Temurin 8). See [Limitations](#limitations)
   for why newer Java does not work.
-- **OpenWebStart**, a free, open-source Java Web Start implementation. Only
+- **[OpenWebStart](https://github.com/karakun/OpenWebStart)**, a free, open-source Java Web Start implementation. Only
   its engine is used.
 - A browser. Any browser works.
 
