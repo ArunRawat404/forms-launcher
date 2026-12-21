@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck bin/forms-launcher install.sh uninstall.sh tests/run-tests.sh
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "debian:12", "archlinux:latest", "fedora:latest"]
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install test dependencies
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends bash curl procps util-linux
+          elif command -v pacman >/dev/null; then
+            pacman -Sy --noconfirm bash curl procps-ng util-linux
+          elif command -v dnf >/dev/null; then
+            dnf install -y bash curl procps-ng util-linux
+          fi
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: tests/run-tests.sh

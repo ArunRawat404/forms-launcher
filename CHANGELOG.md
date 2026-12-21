@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0
+
+First release.
+
+- `forms-launcher` command: open an EBS instance, wait for the Forms download
+  and start it with Java 8 and the OpenWebStart engine.
+- Fixes for the `clientBrowser` check, OpenWebStart closing Forms after a few
+  seconds, and the accessibility-bridge freeze on dialogs.
+- Stops Java when a Forms session ends, instead of leaving it running.
+- Recognises `frmservlet` downloads by name, so browsers open them with
+  forms-launcher instead of a text editor.
+- Installer for Debian/Ubuntu, Arch and Fedora families; uninstaller.
+- `doctor`, `list`, `last`, `wait`, `run` and `clean` subcommands.
