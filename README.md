@@ -19,6 +19,9 @@ It opens your EBS login page, waits for the Forms download and starts it.
 
 ![forms-launcher starting an Oracle Forms session](docs/demo.gif)
 
+**The story behind it:** [Oracle EBS Forms doesn't support Linux desktops, so
+we made it work ourselves](https://arunrawat404.vercel.app/blog/oracle-ebs-forms-on-linux/)
+
 ## Contents
 
 - [Supported systems](#supported-systems)
