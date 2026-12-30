@@ -62,3 +62,8 @@ echo "Java 8 and OpenWebStart were not removed; uninstall them with your package
 if [[ -f /opt/OpenWebStart/openwebstart.jar ]] && ! command -v dpkg >/dev/null && ! pacman -Qq openwebstart-bin >/dev/null 2>&1; then
     echo "OpenWebStart was unpacked by install.sh; remove it with: sudo rm -r /opt/OpenWebStart"
 fi
+for repo in /etc/apt/sources.list.d/adoptium.list /etc/yum.repos.d/adoptium.repo; do
+    if [[ -f $repo ]]; then
+        echo "The Adoptium package repository is still enabled; remove it with: sudo rm $repo"
+    fi
+done

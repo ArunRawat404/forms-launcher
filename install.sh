@@ -11,6 +11,7 @@ set -euo pipefail
 SRC_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 readonly SRC_DIR
 readonly OWS_RELEASES=https://api.github.com/repos/karakun/OpenWebStart/releases/latest
+readonly ADOPTIUM=https://packages.adoptium.net/artifactory
 readonly OWS_DIR=/opt/OpenWebStart
 readonly DESKTOP_ID=forms-launcher.desktop
 readonly JNLP_MIME=application/x-java-jnlp-file
@@ -110,10 +111,78 @@ have_java8() {
     return 1
 }
 
+apt_has() {
+    grep -q '^ *Candidate: [^(]' < <(apt-cache policy "$1" 2>/dev/null)
+}
+
 temurin_hint() {
-    info "Your distribution does not package Java 8. Install Eclipse Temurin 8"
-    info "(a free OpenJDK 8 build) from https://adoptium.net/installation/linux/"
-    info "then run ./install.sh again."
+    info "To install it yourself, follow https://adoptium.net/installation/linux/"
+    info "(the package is temurin-8-jre), then run ./install.sh again."
+}
+
+# Some distributions no longer package Java 8. Offer Eclipse Temurin 8, a free
+# OpenJDK 8 build, from the package repository of its maintainers, Adoptium.
+install_temurin() {
+    local family=$1 url release
+    info "Your distribution does not package Java 8, which Forms needs."
+    case $family in
+        debian)
+            # shellcheck source=/dev/null
+            release=$(. /etc/os-release && printf '%s' "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}")
+            url=$ADOPTIUM/deb/dists/$release/Release
+            ;;
+        fedora)
+            # shellcheck source=/dev/null
+            release=$(. /etc/os-release && printf '%s/%s' "$ID" "$VERSION_ID")
+            url=$ADOPTIUM/rpm/$release/$(uname -m)/repodata/repomd.xml
+            ;;
+    esac
+    if ! curl -fsSL -o /dev/null "$url"; then
+        info "Eclipse Temurin 8 is not available for this release, or could not be reached."
+        temurin_hint
+        return 1
+    fi
+    if ! confirm "Add the Adoptium package repository and install Eclipse Temurin 8?"; then
+        temurin_hint
+        return 1
+    fi
+
+    local tmp status=0
+    tmp=$(mktemp -d)
+    "install_temurin_$family" "$tmp" "$release" || status=$?
+    rm -rf -- "$tmp"
+    [[ $status -eq 0 ]] || temurin_hint
+    return "$status"
+}
+
+install_temurin_debian() {
+    local tmp=$1 codename=$2 key=/etc/apt/keyrings/adoptium.asc
+    if apt_has temurin-8-jre; then
+        as_root apt-get install -y temurin-8-jre
+        return
+    fi
+    curl -fsSL -o "$tmp/adoptium.asc" "$ADOPTIUM/api/gpg/key/public" || return 1
+    printf 'deb [signed-by=%s] %s/deb %s main\n' "$key" "$ADOPTIUM" "$codename" >"$tmp/adoptium.list"
+    as_root install -Dm644 "$tmp/adoptium.asc" "$key" &&
+        as_root install -Dm644 "$tmp/adoptium.list" /etc/apt/sources.list.d/adoptium.list &&
+        as_root apt-get update &&
+        as_root apt-get install -y temurin-8-jre
+}
+
+install_temurin_fedora() {
+    local tmp=$1 id=${2%%/*}
+    # dnf expands $releasever and $basearch, so the repository survives upgrades.
+    cat >"$tmp/adoptium.repo" <<EOF
+[Adoptium]
+name=Adoptium
+baseurl=$ADOPTIUM/rpm/$id/\$releasever/\$basearch
+enabled=1
+gpgcheck=1
+gpgkey=$ADOPTIUM/api/gpg/key/public
+skip_if_unavailable=1
+EOF
+    as_root install -Dm644 "$tmp/adoptium.repo" /etc/yum.repos.d/adoptium.repo &&
+        as_root dnf install -y temurin-8-jre
 }
 
 install_java8() {
@@ -125,9 +194,9 @@ install_java8() {
 
     case $1 in
         debian)
-            if ! grep -q '^ *Candidate: [^(]' < <(apt-cache policy openjdk-8-jre 2>/dev/null); then
-                temurin_hint
-                return 1
+            if ! apt_has openjdk-8-jre; then
+                install_temurin "$1"
+                return
             fi
             confirm "Install openjdk-8-jre with apt?" || return 1
             as_root apt-get install -y openjdk-8-jre
@@ -139,8 +208,8 @@ install_java8() {
         fedora)
             if ! dnf -q list --available java-1.8.0-openjdk >/dev/null 2>&1 &&
                 ! rpm -q java-1.8.0-openjdk >/dev/null 2>&1; then
-                temurin_hint
-                return 1
+                install_temurin "$1"
+                return
             fi
             confirm "Install java-1.8.0-openjdk with dnf?" || return 1
             as_root dnf install -y java-1.8.0-openjdk
@@ -156,7 +225,6 @@ install_java8() {
 # Prints the download URL of the newest OpenWebStart .deb. It is the only
 # Linux package OpenWebStart publishes.
 ows_deb_url() {
-    command -v curl >/dev/null || die "curl is required to download OpenWebStart"
     curl -fsSL "$OWS_RELEASES" |
         grep -o '"browser_download_url": *"[^"]*_linux_[^"]*\.deb"' |
         head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/'
@@ -337,6 +405,7 @@ main() {
     printf 'forms-launcher installer (distribution family: %s)\n' "$family"
 
     if [[ $INSTALL_DEPS == yes ]]; then
+        command -v curl >/dev/null || die "curl is required; install it with your package manager and run ./install.sh again"
         install_java8 "$family" || deps_ok=no
         install_openwebstart "$family" || deps_ok=no
     fi

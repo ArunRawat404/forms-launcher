@@ -74,17 +74,22 @@ cd forms-launcher
 
 The installer:
 
-1. Installs Java 8 with your package manager, and OpenWebStart: with `apt` on
-   Debian/Ubuntu, from the AUR on Arch when `yay` or `paru` is available, and
-   otherwise by unpacking the official OpenWebStart package into
-   `/opt/OpenWebStart`. It shows each command and asks before running it.
-   `sudo` is used only for this step.
-2. Copies `forms-launcher` to `~/.local/bin`.
-3. Registers it as the program that opens Forms downloads, and adds a
+1. Installs Java 8 with your package manager. Debian 12 and Fedora do not
+   package Java 8, so there the installer asks whether to add the
+   [Adoptium](https://adoptium.net/) repository and install Eclipse Temurin 8
+   from it. Answer `n` to [install it yourself](#install-temurin-8-yourself).
+2. Installs OpenWebStart: with `apt` on Debian/Ubuntu, from the AUR on Arch
+   when `yay` or `paru` is available, and otherwise by unpacking the official
+   OpenWebStart package into `/opt/OpenWebStart`.
+3. Copies `forms-launcher` to `~/.local/bin`.
+4. Registers it as the program that opens Forms downloads, and adds a
    file-type rule so `frmservlet` files are recognised by name. Without the
    rule, the desktop sees them as plain XML and opens a text editor.
-4. Creates `~/.config/forms-launcher/config` and asks for your EBS login URL.
-5. Runs `forms-launcher doctor` to check that everything is in place.
+5. Creates `~/.config/forms-launcher/config` and asks for your EBS login URL.
+6. Runs `forms-launcher doctor` to check that everything is in place.
+
+Steps 1 and 2 ask before installing anything and show the commands they run.
+`sudo` is used only for those two steps. The installer needs `curl`.
 
 Non-interactive install:
 
@@ -97,18 +102,28 @@ Non-interactive install:
 | `--instance NAME=URL` | Add an EBS instance to the config |
 | `--prefix DIR` | Install under `DIR/bin` instead of `~/.local/bin` |
 | `--no-deps` | Skip installing Java 8 and OpenWebStart |
-| `-y`, `--yes` | Do not ask before installing packages |
+| `-y`, `--yes` | Do not ask before installing packages or adding the Adoptium repository |
 
 If `~/.local/bin` is not in your `PATH`, the installer tells you. Most
 distributions add it automatically after you log out and back in.
+
+### Install Temurin 8 yourself
+
+Only needed on Debian 12 and Fedora, and only if you answered `n` in the
+installer or it could not find a package for your release.
+
+1. Follow the [Adoptium instructions](https://adoptium.net/installation/linux/)
+   to add their repository.
+2. Install the package: `sudo apt install temurin-8-jre` on Debian, or
+   `sudo dnf install temurin-8-jre` on Fedora.
+3. Run `./install.sh` again. It finds Java 8 and continues.
 
 ### Manual install
 
 If your distribution is not listed, or you prefer to do it yourself:
 
 1. Install an OpenJDK 8 runtime. If your distribution no longer ships one
-   (Debian 12, recent Fedora), use
-   [Eclipse Temurin 8](https://adoptium.net/installation/linux/).
+   (Debian 12, Fedora), [use Temurin 8](#install-temurin-8-yourself).
 2. Install [OpenWebStart](https://openwebstart.com/) so that
    `/opt/OpenWebStart/openwebstart.jar` exists. On Arch it is
    `openwebstart-bin` in the AUR.
