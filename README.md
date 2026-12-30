@@ -51,6 +51,9 @@ Works on X11 and on Wayland (through Xwayland). Tested on x86_64.
 | Distribution | Desktop | Browser | EBS | Java 8 from | Result |
 |---|---|---|---|---|---|
 | Linux Mint 22.3 | Cinnamon (X11) | Chrome | 12.2 | Distribution package | Works |
+| Arch Linux (Docker) | Openbox (X11) | Chromium | 12.2 | Distribution package | Works |
+| Debian 12 (Docker) | Openbox (X11) | Chromium | 12.2 | Temurin 8 | Works |
+| Fedora 45 (Docker) | Openbox (X11) | Firefox | 12.2 | Temurin 8 | Works |
 
 Got it working on another setup? Open a
 [Works on my system](https://github.com/ArunRawat404/forms-launcher/issues/new?template=works_on_my_system.yml)
@@ -211,7 +214,8 @@ A typical session:
 The first time you use a server, Java shows a **Security Warning** asking
 whether to run the application from it. Check the server name, tick the
 option to remember the decision, and click **Run**. Later sessions on that
-server start without asking.
+server start without asking. If you do not tick it, a second warning can appear
+while Forms is loading and leave you with an empty grey window.
 
 You can also skip the terminal. The installer makes forms-launcher the
 handler for Forms downloads, so clicking the download in your browser starts
@@ -316,6 +320,7 @@ each instance is reachable.
 | Window closes after a few seconds | Opened with `javaws` or by double-clicking | Use forms-launcher |
 | Window freezes on a dialog | Accessibility bridge active | Make sure `FL_DISABLE_ATK` is `yes` |
 | White or empty window | Java newer than 8 | Use Java 8 (see Limitations) |
+| Empty grey window after a second **Security Warning** | The first warning was accepted without remembering the decision | Close Forms, open the form again, and tick the option to remember the decision |
 | `clean` keeps some files | A Forms session started from them is still running | Close that Forms window; Java stops a few seconds later and `clean` can remove the file |
 
 The log of the last session is `~/.local/state/forms-launcher/forms.log`, and
